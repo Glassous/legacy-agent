@@ -33,12 +33,46 @@ services:
       - "${GLPI_PORT:-8880}:80"
     volumes:
       - glpi_app_data:/var/glpi
+      - ./php/force_zh.php:/opt/uniops-demo/force_zh.php:ro
+      - ./php/zzz-demo-zh.ini:/usr/local/etc/php/conf.d/zzz-demo-zh.ini:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/status.php || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
       start_period: 180s
+    networks:
+      - legacy-itsm-net
+
+  demo-seeder:
+    image: glpi/glpi:latest
+    container_name: legacy-glpi-demo-seeder
+    restart: "no"
+    env_file:
+      - .env
+    depends_on:
+      glpi:
+        condition: service_healthy
+    volumes:
+      - glpi_app_data:/var/glpi
+      - ./seed:/opt/uniops-seed:ro
+    entrypoint: ["php", "/opt/uniops-seed/seed_showcase.php"]
+    networks:
+      - legacy-itsm-net
+
+  sandbox-watchdog:
+    image: mysql:8.4
+    container_name: legacy-glpi-watchdog
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      demo-seeder:
+        condition: service_completed_successfully
+    volumes:
+      - glpi_app_data:/var/glpi
+      - ./watchdog:/opt/watchdog:ro
+    entrypoint: ["bash", "/opt/watchdog/watchdog.sh"]
     networks:
       - legacy-itsm-net
 
