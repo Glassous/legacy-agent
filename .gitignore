@@ -1,0 +1,56 @@
+# ==============================================================================
+# Root .gitignore for legacy-agent (Monorepo: GLPI legacy + AI Sidecar + Deploy)
+# Note: glpi/.gitignore and glpi-docker/.gitignore remain active for sub-trees.
+# ==============================================================================
+
+# --- Environment variables & secrets ---
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+!glpi/tests/**/*.pem
+
+# --- Docker / Cloud Deployment runtime storage ---
+deploy/storage/
+deploy/data/
+glpi_data/
+db_data/
+
+# --- Python (Phase 2 AI Sidecar & scripts) ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# --- Node / Frontend ---
+node_modules/
+dist/
+.vite/
+
+# --- PHP / Composer (if running GLPI tooling locally) ---
+vendor/
+composer.phar
+.phpunit.result.cache
+
+# --- Databases, logs & temp files ---
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.tmp
+*.bak
+
+# --- OS & IDE ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
