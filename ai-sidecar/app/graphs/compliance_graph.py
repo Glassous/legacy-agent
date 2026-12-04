@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
@@ -8,6 +7,7 @@ from langgraph.types import interrupt
 from app.event_bus import AgentEvent, event_bus
 from app.glpi_client import GLPIClient, strip_html
 from app.knowledge import KnowledgeIndex
+from app.policy import evaluate_policy, llm_policy_review, merge_verdict
 
 
 class ComplianceState(TypedDict, total=False):
@@ -23,40 +23,8 @@ class ComplianceState(TypedDict, total=False):
 
 
 def _evaluate_policy(title: str, content: str) -> tuple[Literal["violation", "missing_info", "compliant"], str, str]:
-    text = f"{title} {content}"
-    lower = text.lower()
-
-    if "mfa" in lower and any(k in text for k in ["关闭", "取消", "跳过", "禁用"]):
-        return (
-            "violation",
-            "等保安全基线 & 账号安全规范",
-            "检测到申请关闭堡垒机/测试账号 MFA 多因素认证，违反安全红线！建议驳回并引导改用受控 API Service Token。",
-        )
-    if "主库" in text and any(k in text for k in ["直连", "写权限", "ddl", "重启"]):
-        return (
-            "violation",
-            "SOP-04 生产库访问红线",
-            "检测到申请生产主库直连/高危写权限，违反 SOP-04 安全红线！仅允许申请只读从库（CI-DB-002）临时权限。",
-        )
-    if "防火墙" in text or "白名单" in text or "端口" in text:
-        has_ip = bool(re.search(r"\d{1,3}(?:\.\d{1,3}){3}", text))
-        has_port = bool(re.search(r":\d{2,5}|\b\d{2,5}\s*端口", text))
-        if not (has_ip and has_port):
-            return (
-                "missing_info",
-                "SOP-07 防火墙五元组审批标准",
-                "缺少必要五元组信息（源 IP/网段、目标 IP/端口或有效期），已自动挂起并通知提单人补充。",
-            )
-        return (
-            "compliant",
-            "SOP-07 防火墙五元组审批标准",
-            "五元组要素核验通过（含源/目 IP 与端口），等待安全管理员最终审批放行。",
-        )
-    return (
-        "compliant",
-        "SOP-04 生产只读权限审批规范",
-        "合规要素预审通过（限定只读从库与脱敏终端），等待 DBA/管理员在工单内确认放行。",
-    )
+    """Backwards-compatible alias for the shared deterministic rule engine."""
+    return evaluate_policy(title, content)
 
 
 def build_compliance_graph(glpi: GLPIClient, kb: KnowledgeIndex, checkpointer: Any):
@@ -66,7 +34,15 @@ def build_compliance_graph(glpi: GLPIClient, kb: KnowledgeIndex, checkpointer: A
         ticket = await glpi.get_ticket(tid)
         title = str(ticket.get("name", ""))
         content = strip_html(str(ticket.get("content", "")))
-        verdict, policy_ref, findings = _evaluate_policy(title, content)
+        verdict, policy_ref, findings = evaluate_policy(title, content)
+
+        # Optional LLM second opinion; fail-closed: it may only escalate the verdict.
+        llm_result = await llm_policy_review(title, content, verdict)
+        stricter, llm_ref, llm_findings = merge_verdict(verdict, llm_result)
+        if stricter != verdict:
+            verdict, policy_ref = stricter, llm_ref or policy_ref
+            findings = f"{findings}｜LLM 复核升级：{llm_findings}"
+
         return {
             "title": title,
             "content": content,

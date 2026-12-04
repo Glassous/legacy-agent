@@ -1,0 +1,19 @@
+Metadata-Version: 2.4
+Name: legacy-ai-sidecar
+Version: 0.1.0
+Summary: Centralized FastAPI + LangGraph AI Agent Sidecar for GLPI 12
+Requires-Python: >=3.11
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn[standard]>=0.32.0
+Requires-Dist: langgraph>=0.2.60
+Requires-Dist: langgraph-checkpoint-sqlite>=2.0.0
+Requires-Dist: langchain-core>=0.3.25
+Requires-Dist: langchain-openai>=0.2.14
+Requires-Dist: httpx>=0.28.0
+Requires-Dist: pydantic>=2.10.0
+Requires-Dist: pydantic-settings>=2.6.0
+Requires-Dist: sse-starlette>=2.2.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.3.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.24.0; extra == "dev"
+Requires-Dist: respx>=0.22.0; extra == "dev"

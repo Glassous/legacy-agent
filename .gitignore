@@ -26,6 +26,10 @@ data/
 *.sqlite
 *.sqlite3
 *.log
+*.jsonl
+
+# Test scratch space
+ai-sidecar/tests/_tmp/
 
 # OS & IDE
 .DS_Store

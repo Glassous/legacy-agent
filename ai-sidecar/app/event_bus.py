@@ -46,6 +46,9 @@ class TicketEventBus:
     def set_pending_hitl(self, thread_id: str, ticket_id: int, card: dict[str, Any]) -> None:
         self._pending_hitl[thread_id] = {"ticket_id": ticket_id, **card}
 
+    def get_pending_hitl(self, thread_id: str) -> dict[str, Any] | None:
+        return self._pending_hitl.get(thread_id)
+
     def clear_pending_hitl(self, thread_id: str) -> None:
         self._pending_hitl.pop(thread_id, None)
 

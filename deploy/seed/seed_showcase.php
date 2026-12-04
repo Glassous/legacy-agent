@@ -720,11 +720,18 @@ echo "[UniOps Seeder] Phase 2 API Client & Webhook placeholder ready.\n";
 // 10. Deterministic API User Token for glpi & Auto-Enable aisidecar Plugin
 // -----------------------------------------------------------------------------
 $glpiAdminId = $userIds['glpi'] ?? 2;
-$DB->update(
-    'glpi_users',
-    ['api_token' => 'uops_glpi_phase2_demo_user_token_2026'],
-    ['id' => $glpiAdminId]
-);
+// GLPI 12 encrypts `api_token` at rest, so it MUST be written through the User object.
+// A raw SQL update stores a plaintext token that can never authenticate (Auth::login
+// decrypts the stored value before comparing), which breaks the AI sidecar API client.
+$adminUser = new User();
+if ($adminUser->getFromDB($glpiAdminId)) {
+    $adminUser->update([
+        'id'        => $glpiAdminId,
+        'api_token' => 'uops_glpi_phase2_demo_user_token_2026',
+    ]);
+} else {
+    echo "[UniOps Seeder] WARNING: glpi admin user not found, API token not configured.\n";
+}
 
 $plugin = new Plugin();
 $plugin->checkStates(true);

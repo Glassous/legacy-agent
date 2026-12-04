@@ -201,11 +201,159 @@
     });
   }
 
+  function renderChatEntry() {
+    if (document.getElementById("aisidecar-chat-toggle")) return;
+
+    const ticketId = isTicketDetailPage() ? getTicketIdFromUrl() : 0;
+
+    const toggle = document.createElement("button");
+    toggle.id = "aisidecar-chat-toggle";
+    toggle.type = "button";
+    toggle.className = "aisidecar-chat-toggle";
+    toggle.textContent = "💬 AI 助手";
+    document.body.appendChild(toggle);
+
+    const panel = document.createElement("div");
+    panel.id = "aisidecar-chat-panel";
+    panel.className = "aisidecar-chat-panel hidden";
+    panel.innerHTML = `
+      <div class="aisidecar-chat-header">
+        <div>
+          <div class="aisidecar-chat-title">🤖 AI 助手（受权限约束）</div>
+          <div id="aisidecar-chat-identity" class="aisidecar-chat-identity">正在读取身份与权限...</div>
+        </div>
+        <button type="button" id="aisidecar-chat-close" class="aisidecar-btn">✕</button>
+      </div>
+      <div id="aisidecar-chat-messages" class="aisidecar-chat-messages">
+        <div class="aisidecar-chat-msg assistant">
+          你好！我可以帮你查询工单、检索 SOP、解释合规策略，并在你确认后执行受权限允许的操作。
+          ${ticketId ? `当前工单 #${ticketId}。` : ""}
+        </div>
+      </div>
+      <div id="aisidecar-chat-actions"></div>
+      <div class="aisidecar-chat-input-row">
+        <input type="text" id="aisidecar-chat-input" class="aisidecar-chat-input" placeholder="输入问题，例如：这个工单该谁处理？" />
+        <button type="button" id="aisidecar-chat-send" class="aisidecar-btn aisidecar-btn-primary">发送</button>
+      </div>
+    `;
+    document.body.appendChild(panel);
+
+    const msgBox = document.getElementById("aisidecar-chat-messages");
+    const actionBox = document.getElementById("aisidecar-chat-actions");
+    const input = document.getElementById("aisidecar-chat-input");
+    const sendBtn = document.getElementById("aisidecar-chat-send");
+
+    function appendMsg(role, text) {
+      const div = document.createElement("div");
+      div.className = "aisidecar-chat-msg " + role;
+      div.innerHTML = escapeHtml(text).replace(/\n/g, "<br>");
+      msgBox.appendChild(div);
+      msgBox.scrollTop = msgBox.scrollHeight;
+      return div;
+    }
+
+    function renderPendingActions(actions) {
+      actionBox.innerHTML = "";
+      (actions || []).forEach((action) => {
+        const card = document.createElement("div");
+        card.className = "aisidecar-hitl-card";
+        card.innerHTML = `
+          <div class="aisidecar-hitl-title">⚠️ 待你确认的操作</div>
+          <div>${escapeHtml(action.summary || "")}</div>
+          <div class="aisidecar-hitl-actions">
+            <button type="button" class="aisidecar-btn aisidecar-btn-primary" data-act="confirm">✅ 确认执行</button>
+            <button type="button" class="aisidecar-btn aisidecar-btn-danger" data-act="reject">✖ 取消</button>
+          </div>
+        `;
+        card.querySelectorAll("button[data-act]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const act = btn.getAttribute("data-act");
+            btn.disabled = true;
+            const res = await postProxy(
+              act === "confirm" ? "chat_confirm" : "chat_reject",
+              { action_id: action.action_id },
+              {}
+            );
+            card.remove();
+            if (res && res.detail) {
+              appendMsg("assistant", "⛔ " + res.detail);
+            } else if (act === "confirm") {
+              appendMsg("assistant", "✅ 已执行：" + JSON.stringify(res.result || res));
+            } else {
+              appendMsg("assistant", "已取消该操作。");
+            }
+          });
+        });
+        actionBox.appendChild(card);
+      });
+    }
+
+    async function send() {
+      const message = (input.value || "").trim();
+      if (!message) return;
+      input.value = "";
+      appendMsg("user", message);
+      sendBtn.disabled = true;
+      const pending = appendMsg("assistant", "⚙️ 正在思考并按你的权限检索...");
+      try {
+        const res = await postProxy("chat", ticketId ? { ticket_id: ticketId } : {}, {
+          message,
+          ticket_id: ticketId || null,
+        });
+        pending.remove();
+        if (res && res.detail) {
+          appendMsg("assistant", "⛔ " + res.detail);
+        } else {
+          appendMsg("assistant", (res && res.answer) || "（无回答）");
+          const tools = (res && res.tool_calls) || [];
+          if (tools.length) {
+            appendMsg(
+              "meta",
+              "已调用工具：" + tools.map((t) => t.name + (t.result && t.result.denied ? "（被拒绝）" : "")).join("、")
+            );
+          }
+          renderPendingActions((res && res.pending_actions) || []);
+        }
+      } catch (err) {
+        pending.remove();
+        appendMsg("assistant", "⚠️ 请求失败：" + err);
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    toggle.addEventListener("click", async () => {
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden")) {
+        input.focus();
+        const who = await postProxy("whoami", {}, null);
+        const box = document.getElementById("aisidecar-chat-identity");
+        if (who && who.detail) {
+          box.textContent = "⚠️ " + who.detail;
+        } else if (who) {
+          box.textContent = `${who.realname || who.name} · ${who.profile} · 角色 ${who.role}`;
+        }
+      }
+    });
+    document.getElementById("aisidecar-chat-close").addEventListener("click", () => {
+      panel.classList.add("hidden");
+    });
+    sendBtn.addEventListener("click", send);
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        send();
+      }
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     if (isTicketDetailPage()) {
       renderTicketPanel(getTicketIdFromUrl());
     } else if (isTicketCreatePage()) {
       renderPreflightPanel();
     }
+    renderChatEntry();
   });
 })();

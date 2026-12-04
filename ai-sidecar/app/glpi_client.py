@@ -112,6 +112,28 @@ class GLPIClient:
         )
         return data if isinstance(data, list) else []
 
+    async def get_ticket_users(self, ticket_id: int) -> list[dict[str, Any]]:
+        """Ticket_User rows (type: 1=requester, 2=assigned, 3=observer)."""
+        data = await self._request(
+            "GET", f"/Ticket/{ticket_id}/Ticket_User", params={"range": "0-50"}
+        )
+        return data if isinstance(data, list) else []
+
+    async def get_ticket_groups(self, ticket_id: int) -> list[dict[str, Any]]:
+        """Group_Ticket rows (type: 1=requester, 2=assigned)."""
+        data = await self._request(
+            "GET", f"/Ticket/{ticket_id}/Group_Ticket", params={"range": "0-50"}
+        )
+        return data if isinstance(data, list) else []
+
+    async def list_ticket_users(self, limit: int = 500) -> list[dict[str, Any]]:
+        data = await self._request("GET", "/Ticket_User", params={"range": f"0-{limit}"})
+        return data if isinstance(data, list) else []
+
+    async def list_ticket_groups(self, limit: int = 500) -> list[dict[str, Any]]:
+        data = await self._request("GET", "/Group_Ticket", params={"range": f"0-{limit}"})
+        return data if isinstance(data, list) else []
+
     async def update_ticket(self, ticket_id: int, fields: dict[str, Any]) -> Any:
         return await self._request(
             "PUT", f"/Ticket/{ticket_id}", json_body={"input": fields}

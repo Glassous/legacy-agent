@@ -40,6 +40,7 @@ services:
       AI_SIDECAR_URL: http://ai-sidecar:9000
       AI_WEBHOOK_SECRET: whsec_glpi_phase2_demo_secret
       AI_GLPI_APP_TOKEN: uops_glpi_phase2_demo_app_token_2026
+      AI_IDENTITY_SECRET: ${AI_IDENTITY_SECRET:-aisec_glpi_phase2_demo_identity_2026}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/status.php || exit 1"]
       interval: 15s
@@ -75,6 +76,8 @@ services:
     depends_on:
       demo-seeder:
         condition: service_completed_successfully
+    environment:
+      AI_INTERNAL_RESET_TOKEN: ${AI_INTERNAL_RESET_TOKEN:-ireset_glpi_phase2_demo_token_2026}
     volumes:
       - glpi_app_data:/var/glpi
       - ./watchdog:/opt/watchdog:ro
@@ -95,6 +98,10 @@ services:
       GLPI_APP_TOKEN: uops_glpi_phase2_demo_app_token_2026
       GLPI_USER_TOKEN: uops_glpi_phase2_demo_user_token_2026
       WEBHOOK_SECRET: whsec_glpi_phase2_demo_secret
+      IDENTITY_SECRET: ${AI_IDENTITY_SECRET:-aisec_glpi_phase2_demo_identity_2026}
+      INTERNAL_RESET_TOKEN: ${AI_INTERNAL_RESET_TOKEN:-ireset_glpi_phase2_demo_token_2026}
+      AUDIT_LOG_PATH: /app/data/audit.jsonl
+      SUPERVISOR_ENABLED: ${SUPERVISOR_ENABLED:-true}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
