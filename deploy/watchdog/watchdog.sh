@@ -41,6 +41,11 @@ restore_baseline() {
   mysql -h "${GLPI_DB_HOST}" -P "${GLPI_DB_PORT}" -u "${GLPI_DB_USER}" "${GLPI_DB_NAME}" < "${BASELINE_FILE}"
   rm -rf /var/glpi/files/_cache/* /var/glpi/files/_sessions/* 2>/dev/null || true
   rm -f "${MANUAL_TRIGGER}"
+  if exec 3<>/dev/tcp/ai-sidecar/9000 2>/dev/null; then
+    printf "POST /internal/reset HTTP/1.1\r\nHost: ai-sidecar:9000\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" >&3
+    exec 3>&-
+    echo "[Watchdog] AI Sidecar checkpoints & index reset triggered."
+  fi
   local done_ts
   done_ts="$(date +%s)"
   echo "${done_ts}" > "${RESET_MARKER}"

@@ -35,6 +35,11 @@ services:
       - glpi_app_data:/var/glpi
       - ./php/force_zh.php:/opt/uniops-demo/force_zh.php:ro
       - ./php/zzz-demo-zh.ini:/usr/local/etc/php/conf.d/zzz-demo-zh.ini:ro
+      - ./glpi-plugin/aisidecar:/var/www/glpi/plugins/aisidecar:ro
+    environment:
+      AI_SIDECAR_URL: http://ai-sidecar:9000
+      AI_WEBHOOK_SECRET: whsec_glpi_phase2_demo_secret
+      AI_GLPI_APP_TOKEN: uops_glpi_phase2_demo_app_token_2026
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/status.php || exit 1"]
       interval: 15s
@@ -56,6 +61,7 @@ services:
     volumes:
       - glpi_app_data:/var/glpi
       - ./seed:/opt/uniops-seed:ro
+      - ./glpi-plugin/aisidecar:/var/www/glpi/plugins/aisidecar:ro
     entrypoint: ["php", "/opt/uniops-seed/seed_showcase.php"]
     networks:
       - legacy-itsm-net
@@ -76,9 +82,31 @@ services:
     networks:
       - legacy-itsm-net
 
+  ai-sidecar:
+    build:
+      context: ../ai-sidecar
+    container_name: legacy-glpi-ai-sidecar
+    restart: unless-stopped
+    depends_on:
+      glpi:
+        condition: service_healthy
+    environment:
+      GLPI_API_URL: http://glpi/apirest.php
+      GLPI_APP_TOKEN: uops_glpi_phase2_demo_app_token_2026
+      GLPI_USER_TOKEN: uops_glpi_phase2_demo_user_token_2026
+      WEBHOOK_SECRET: whsec_glpi_phase2_demo_secret
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+    volumes:
+      - ai_sidecar_data:/app/data
+    networks:
+      - legacy-itsm-net
+
 volumes:
   glpi_app_data:
   glpi_db_data:
+  ai_sidecar_data:
 
 networks:
   legacy-itsm-net:

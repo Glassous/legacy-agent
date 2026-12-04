@@ -715,4 +715,33 @@ if (findOneId('glpi_webhooks', ['name' => 'Phase2-AI-Sidecar-Ticket-Hook']) === 
 }
 
 echo "[UniOps Seeder] Phase 2 API Client & Webhook placeholder ready.\n";
+
+// -----------------------------------------------------------------------------
+// 10. Deterministic API User Token for glpi & Auto-Enable aisidecar Plugin
+// -----------------------------------------------------------------------------
+$glpiAdminId = $userIds['glpi'] ?? 2;
+$DB->update(
+    'glpi_users',
+    ['api_token' => 'uops_glpi_phase2_demo_user_token_2026'],
+    ['id' => $glpiAdminId]
+);
+
+$plugin = new Plugin();
+$plugin->checkStates(true);
+$pluginId = findOneId('glpi_plugins', ['directory' => 'aisidecar']);
+if ($pluginId !== null) {
+    $pluginRow = $DB->request(['FROM' => 'glpi_plugins', 'WHERE' => ['id' => $pluginId]])->current();
+    $state = (int)($pluginRow['state'] ?? Plugin::NOTINSTALLED);
+    if ($state === Plugin::NOTINSTALLED) {
+        $plugin->install($pluginId);
+    }
+    $pluginRow = $DB->request(['FROM' => 'glpi_plugins', 'WHERE' => ['id' => $pluginId]])->current();
+    if ((int)($pluginRow['state'] ?? 0) !== Plugin::ACTIVATED) {
+        $plugin->activate($pluginId);
+    }
+    echo "[UniOps Seeder] aisidecar plugin installed & activated.\n";
+} else {
+    echo "[UniOps Seeder] aisidecar plugin directory not mounted; skipped activation.\n";
+}
+
 echo "[UniOps Seeder] Showcase initialization completed!\n";
